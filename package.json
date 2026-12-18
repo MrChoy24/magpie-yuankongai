@@ -1,0 +1,51 @@
+{
+  "name": "magpie-yuankongai",
+  "version": "0.5.0",
+  "description": "magpie providers for 元空 AI: ChatExcel and E2Sci — password/browser/token login, OpenAI-compatible chat completions.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "probe": "node scripts/probe-upstream.mjs"
+  },
+  "files": [
+    "CHANGELOG.md",
+    "LICENSE",
+    "MAINTAINING.md",
+    "README.md",
+    "index.mjs",
+    "src"
+  ],
+  "keywords": [
+    "magpie-plugin",
+    "chatexcel",
+    "e2sci",
+    "yuankongai"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "magpie": {
+    "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAASlSURBVGhD7VlbKHZZGH794cKVHHI+5FRjpJkySrhy54qSnMI4ZPxMSaKUGxeUO9Fo5sKYZgpzgUFyyIVzIoe4wIVjEXIoMs7v9K6+vfu+d6/h25/2x4Wnnou9Du96nrX3etfaLYBPfMIu+B4AqgDgDwD4BwAGDCTF/x0AKgEgmgvRix8AYBgA8B1Jpr7jwqzBVwB4lAR8D94BQCEX+BJ+kgT5CMznQmWg1/Us6fwR+AAA33DBHOOSjrpYWlqKjY2N2NDQoJKei4qKNG1t4CAXbA5a9byDbm5sbKAMS0tLmrY2MoILV1AjaWw1c3JycHV1Fa+vr/Hy8hLPz89V0vPV1RWurKxgWlqapq9O/syFK/hL0thqVldXi5kmA56enhZ1fn5+eH9/L+rLy8s1fXXyNy5cAeVc3thq1tbWCoEkNDMzE5OTk1Xm5uaqn1JFRYWmr07+zYUreJOBhIQEsViPjo5UseY4ODgQ9bGxsZq+OmmMAYULCwtcu8DExISmrY001kB0dDTGx8fj4uKiED4zMyOeo6KiNG1tpLEGFI6MjAgDfX19mro30j4GxsfHhYHBwUFN3RtpHwPDw8PCQE9Pj6bujdRvICkpCVtbW7GlpcVqUtYh7OzsaOpeIo2TmJio0WCzgS9fvmB9fb2aTeyBmpoadHBw0GjRbSAoKEicbU5PT/Hi4gIPDw8NJx07Tk5OcH19HX18fLh4fQbCw8PVWSkoKEAXFxfDWVZWpo4ZGBjIxeszEBYWhk9PTyJYRkYGD2QIaaIIt7e3GBAQoKnXZSAkJEQ1kJ2dzQMZwuLiYtUAHQJ5vS4DwcHB72rgTWvAyclJ3YxkBry8vHB5edmC7e3tfDALpqSkaPoUFhZatFEMPD8/49DQkCwbWWfA2dlZZAOZAVdXV0xNTVXrFGxtbWFkZCQ6OjryQdHf3x+bmpp4F2Ga3jQ3QKC95E0G9vb21GDmBpTzPc3S6Ogo9vb24tramiiT/dAQOzs7RT2lYzofEY+Pj0XZ2NiY1ABNiKEGHh8f0d3dXZSVlJSIstcMzM3NqWX9/f2izO4G8vLyRBkZUBaakr9vbm6kBrq6ukT9/Py8WkYHPQKtNaXMLgaysrLw7u5OfEJ07p+amsLt7W2Rseiz8PDw4INiR0cHPjw8iJ/76elp0Yd++KlsYGDAGANnZ2dSA7Rj0gGPY3NzE319fcX5iRtwc3OTnqna2tosDJsboKOFzQYok9BCUyBLo/Tqzdnc3MwHsyD94PM+PK5igN5md3e37QaItBO+50Ym+xR1GQgNDX1XA7R38HpdBswPc+np6TyQIczPz1cN6D3M/ckbR0REiGAESpPe3t4ibRpFil9VVaWOSf8jXBMA/MqFK6BrJIvG9ApnZ2dxf39fzAhtUkaTxtnd3cXJyUmRKLgm0+WLFN9KGgvW1dWps2IPVFZWajSY+AQAoVy4OUYknTAuLk6YsBdjYmI0Gkzs5YI5okw3IbzjR+AtAIRzwTL8KOn8EZjBhb4EMvGvJMh78BoAsrhAa0BXTvTN0cLhQe1B+pQp5796sfcaKAClrjYA6DIFNYoU/xfTVe//3oV94qPgP5IUHDp9j5bUAAAAAElFTkSuQmCC",
+    "maxConcurrency": 2,
+    "name": "元空 AI",
+    "npm": false,
+    "e2sciIcon": "data:image/png;base64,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",
+    "providers": {
+      "chatexcel": {
+        "id": "chatexcel",
+        "name": "酷表 ChatExcel",
+        "website": "https://www.chatexcel.com",
+        "maxConcurrency": 20
+      },
+      "e2sci": {
+        "id": "e2sci",
+        "name": "E2Sci",
+        "website": "https://www.e2sci.com",
+        "maxConcurrency": 10
+      }
+    }
+  }
+}
