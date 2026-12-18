@@ -20,6 +20,7 @@ import {
 import { loaderHook, parseSseMessage } from "../src/hooks/loader.mjs"
 import { usageHook } from "../src/hooks/usage.mjs"
 import { checkinHook } from "../src/hooks/checkin.mjs"
+import { checkinHook as e2sciCheckinHook } from "../src/e2sci/checkin.mjs"
 import {
   extractPromptAndImages,
   parseImageDataUrl,
@@ -353,6 +354,43 @@ test("E2Sci loader 流式事件转发、对话信封 RSA-OAEP-256 加密与图�
   assert.match(out, /"reasoning_content":"推理中"/)
   assert.match(out, /"content":"结果是42"/)
   assert.match(out, /data: \[DONE\]/)
+})
+
+test("ChatExcel 与 E2Sci 签到遇到人机验证时返回友好手动签到提示，E2Sci 优先识别已签到状态", async () => {
+  resetPasswordCache()
+  const ceCheckin = await checkinHook({
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ code: 10001, msg: "captcha_verify_param 不能为空" }), { status: 200 }),
+  })(async () => ({ key: "valid_tok_1234567890", metadata: { userId: "1" } }))
+  assert.equal(ceCheckin.outcome, "failed")
+  assert.equal(ceCheckin.signIn, undefined)
+  assert.match(ceCheckin.message, /人机验证.*https:\/\/www\.chatexcel\.com/)
+
+  let claimCalled = false
+  const e2Done = await e2sciCheckinHook({
+    fetchImpl: async (url) => {
+      if (String(url).includes("getClaimDailyRewardState")) {
+        return new Response(JSON.stringify({ code: 0, data: { is_claimed: true, reward_points: 100000 } }), { status: 200 })
+      }
+      claimCalled = true
+      return new Response(JSON.stringify({ code: 10001, msg: "请先完成人机验证" }), { status: 200 })
+    },
+  })(async () => ({ access: "e2_tok_1234567890", metadata: { userId: "42" } }))
+  assert.equal(claimCalled, false)
+  assert.equal(e2Done.outcome, "done")
+  assert.equal(e2Done.message, "今天已签到")
+
+  const e2Captcha = await e2sciCheckinHook({
+    fetchImpl: async (url) => {
+      if (String(url).includes("getClaimDailyRewardState")) {
+        return new Response(JSON.stringify({ code: 0, data: { is_claimed: false, reward_points: 100000 } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ code: 10001, msg: "请先完成人机验证" }), { status: 200 })
+    },
+  })(async () => ({ access: "e2_tok_1234567890", metadata: { userId: "42" } }))
+  assert.equal(e2Captcha.outcome, "failed")
+  assert.equal(e2Captcha.signIn, undefined)
+  assert.match(e2Captcha.message, /人机验证.*https:\/\/www\.e2sci\.com\/app/)
 })
 
 test("插件入口正常导出 ChatExcel 与 E2Sci 完整元信息", async () => {

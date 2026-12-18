@@ -63,7 +63,11 @@ export async function claimDailyReward(credential, { fetchImpl = fetch, signal }
   if (payload?.code === 4000) {
     return { ok: true, already: true, data: null, message: String(payload.msg ?? "今日奖励已领取") }
   }
-  return { ok: false, reason: "http", error: String(payload?.msg ?? payload?.message ?? `HTTP ${response.status}`) }
+  const errorText = String(payload?.msg ?? payload?.message ?? `HTTP ${response.status}`)
+  if (/captcha|captcha_verify_param|人机验证|滑块|验证码/i.test(errorText)) {
+    return { ok: false, reason: "captcha", error: errorText }
+  }
+  return { ok: false, reason: "http", error: errorText }
 }
 
 export function accountFromUserInfo(data) {

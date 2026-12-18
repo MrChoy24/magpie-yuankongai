@@ -1,5 +1,5 @@
 import { claimDailyReward } from "../account.mjs"
-import { PROVIDER_NAME } from "../context.mjs"
+import { PROVIDER_NAME, PROVIDER_WEBSITE } from "../context.mjs"
 import { resolveAccessToken } from "../password-login.mjs"
 
 export function checkinHook({ fetchImpl = fetch } = {}) {
@@ -32,6 +32,12 @@ export function checkinHook({ fetchImpl = fetch } = {}) {
         }
       }
       if (!result.ok) {
+        if (result.reason === "captcha") {
+          return {
+            outcome: "failed",
+            message: `上游已开启人机验证，无法自动签到，请打开 ${PROVIDER_WEBSITE} 手动完成验证并签到`,
+          }
+        }
         return {
           outcome: "failed",
           message: result.error,

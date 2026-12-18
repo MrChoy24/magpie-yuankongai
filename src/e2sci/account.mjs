@@ -56,8 +56,11 @@ export async function readDailyReward(credential, { fetchImpl = fetch, signal } 
   } catch {
     return { ok: false, error: `签到状态接口返回的不是 JSON：${text.slice(0, 120)}` }
   }
+  if (response.status === 401 || response.status === 403 || payload?.code === 10005) {
+    return { ok: false, reason: "auth", error: String(payload?.msg ?? payload?.message ?? "登录态无效") }
+  }
   if (payload?.code !== 0 || !payload?.data) {
-    return { ok: false, error: String(payload?.msg ?? payload?.message ?? `HTTP ${response.status}`) }
+    return { ok: false, reason: "http", error: String(payload?.msg ?? payload?.message ?? `HTTP ${response.status}`) }
   }
   return {
     ok: true,
@@ -85,5 +88,9 @@ export async function claimDailyReward(credential, { fetchImpl = fetch, signal }
   }
   if (payload?.code === 0) return { ok: true, already: false }
   if (payload?.code === 4000) return { ok: true, already: true, message: String(payload.msg ?? "今日奖励已领取") }
-  return { ok: false, reason: "http", error: String(payload?.msg ?? payload?.message ?? `HTTP ${response.status}`) }
+  const errorText = String(payload?.msg ?? payload?.message ?? `HTTP ${response.status}`)
+  if (/captcha|captcha_verify_param|人机验证|滑块|验证码/i.test(errorText)) {
+    return { ok: false, reason: "captcha", error: errorText }
+  }
+  return { ok: false, reason: "http", error: errorText }
 }

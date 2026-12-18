@@ -4,7 +4,8 @@
 
 - 修复 E2Sci 发起任务报 `70032 ChatEnvelopeMissing`（`chat envelope is required`）：新增 `src/e2sci/chat-envelope.mjs`，自动拉取 `/agent/chat/envelope/public-key`（RSA-OAEP-256，缓存 5 分钟），对 `/turns` 规范请求体计算 SHA-256 并加密封装 `X-Chat-Envelope` 与 `X-Chat-Envelope-Key-Id` 请求头
 - E2Sci `/turns` 请求体升级为与官方网页端一致的 `FormData`（含 `client_type`、`language`、`timestamp`），遇 `ChatEnvelopeMissing` / `ChatTimestampExpired` / `ChatNonceReplay` 自动刷新公钥/重签重试一次
-- 探活脚本 `scripts/probe-upstream.mjs` 新增 E2Sci 对话信封公钥校验项，测试套件新增真实 3072-bit RSA-OAEP 加解密与重试单测
+- 签到优雅降级：E2Sci 签到前优先查询 `getClaimDailyRewardState`（网页端已手动签到时直接显示「今天已签到」）；ChatExcel 与 E2Sci 触发上游人机验证（`captcha_verify_param` / `请先完成人机验证`）时返回清晰中文引导提示，不再误标登录态失效
+- 探活脚本 `scripts/probe-upstream.mjs` 新增 E2Sci 对话信封公钥校验项，测试套件新增真实 3072-bit RSA-OAEP 加解密与签到人机验证降级单测
 
 ## 0.5.0 — 2026-12-19
 
