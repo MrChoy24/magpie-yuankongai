@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { browserLogin } from "./browser-login.mjs"
 import { fetchUserInfo, readCredential } from "./account.mjs"
+import { buildChatEnvelopeHeaders, invalidateEnvelopeKey } from "./chat-envelope.mjs"
 import { configureProvider } from "../hooks/config.mjs"
 import { extractAccessToken, MANUAL_PROMPTS } from "../manual-token.mjs"
 import {
@@ -438,24 +439,78 @@ export function loaderHook({ fetchImpl = fetch } = {}) {
           }
         }
 
-        const turnForm = new URLSearchParams({
-          uid: credential.userId,
-          access_token: credential.accessToken,
-          message: prompt || "请分析这张图片",
-          idempotency_key: randomUUID(),
-          reasoning_effort: ["low", "high", "max"].includes(body.reasoning_effort) ? body.reasoning_effort : "max",
-        })
-        if (fileIds.length > 0) turnForm.set("input_file_ids", JSON.stringify(fileIds))
-        const turnResponse = await fetchImpl(`${AGENT_BASE}/v1/sessions/${encodeURIComponent(sessionId)}/turns`, {
-          method: "POST",
-          body: turnForm,
-          signal: init?.signal,
-        })
-        const turnText = await turnResponse.text()
-        let turnPayload = null
+        const buildTurnForm = () => {
+          const form = new FormData()
+          form.set("uid", credential.userId)
+          form.set("access_token", credential.accessToken)
+          form.set("client_type", "PC")
+          form.set("language", "zh_CN")
+          form.set("timestamp", String(Date.now()))
+          form.set("message", prompt || "请分析这张图片")
+          form.set("idempotency_key", randomUUID())
+          form.set("reasoning_effort", ["low", "high", "max"].includes(body.reasoning_effort) ? body.reasoning_effort : "max")
+          if (fileIds.length > 0) form.set("input_file_ids", JSON.stringify(fileIds))
+          return form
+        }
+
+        const sendTurn = async (form, headers) => {
+          form.set("timestamp", String(Date.now()))
+          const res = await fetchImpl(`${AGENT_BASE}/v1/sessions/${encodeURIComponent(sessionId)}/turns`, {
+            method: "POST",
+            body: form,
+            headers,
+            signal: init?.signal,
+          })
+          const text = await res.text()
+          let payload = null
+          try {
+            payload = JSON.parse(text)
+          } catch {}
+          return { res, text, payload }
+        }
+
+        const turnForm = buildTurnForm()
+        let envelopeHeaders
         try {
-          turnPayload = JSON.parse(turnText)
-        } catch {}
+          envelopeHeaders = await buildChatEnvelopeHeaders({
+            agentBase: AGENT_BASE,
+            sessionId,
+            form: turnForm,
+            signal: init?.signal,
+            fetchImpl,
+          })
+        } catch (error) {
+          return errorResponse(502, "e2sci_envelope_failed", `${PROVIDER_NAME} 生成对话信封失败：${String(error?.message ?? error)}`)
+        }
+
+        let { res: turnResponse, text: turnText, payload: turnPayload } = await sendTurn(turnForm, envelopeHeaders)
+        const errCode = String(turnPayload?.data?.error_code ?? "")
+        if (
+          (!turnResponse.ok || !turnPayload?.data?.events_url) &&
+          (errCode === "ChatEnvelopeMissing" ||
+            errCode === "ChatEnvelopeUnavailable" ||
+            errCode === "ChatTimestampExpired" ||
+            errCode === "ChatNonceReplay")
+        ) {
+          if (errCode === "ChatEnvelopeMissing" || errCode === "ChatEnvelopeUnavailable") {
+            invalidateEnvelopeKey(AGENT_BASE, envelopeHeaders.get("X-Chat-Envelope-Key-Id"))
+          }
+          try {
+            const retryHeaders = await buildChatEnvelopeHeaders({
+              agentBase: AGENT_BASE,
+              sessionId,
+              form: turnForm,
+              signal: init?.signal,
+              fetchImpl,
+              required: true,
+            })
+            const retried = await sendTurn(turnForm, retryHeaders)
+            turnResponse = retried.res
+            turnText = retried.text
+            turnPayload = retried.payload
+          } catch {}
+        }
+
         const turn = turnPayload?.data
         if (!turnResponse.ok || !turn?.events_url) {
           const authFailed = isAuthError(turnResponse.status, turnPayload)

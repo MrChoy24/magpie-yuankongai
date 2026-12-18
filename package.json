@@ -1,6 +1,6 @@
 {
   "name": "magpie-yuankongai",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "magpie providers for 元空 AI: ChatExcel and E2Sci — password/browser/token login, OpenAI-compatible chat completions.",
   "type": "module",
   "main": "./index.mjs",

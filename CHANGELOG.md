@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.5.1 — 2026-12-19
+
+- 修复 E2Sci 发起任务报 `70032 ChatEnvelopeMissing`（`chat envelope is required`）：新增 `src/e2sci/chat-envelope.mjs`，自动拉取 `/agent/chat/envelope/public-key`（RSA-OAEP-256，缓存 5 分钟），对 `/turns` 规范请求体计算 SHA-256 并加密封装 `X-Chat-Envelope` 与 `X-Chat-Envelope-Key-Id` 请求头
+- E2Sci `/turns` 请求体升级为与官方网页端一致的 `FormData`（含 `client_type`、`language`、`timestamp`），遇 `ChatEnvelopeMissing` / `ChatTimestampExpired` / `ChatNonceReplay` 自动刷新公钥/重签重试一次
+- 探活脚本 `scripts/probe-upstream.mjs` 新增 E2Sci 对话信封公钥校验项，测试套件新增真实 3072-bit RSA-OAEP 加解密与重试单测
+
 ## 0.5.0 — 2026-12-19
 
 - 整合原作者 `v0.2.8`（Cookie `userInfo` 解析）与社区 `v0.4.2`（ChatExcel RSA 账号密码自动续期、E2Sci 手动粘贴登录）

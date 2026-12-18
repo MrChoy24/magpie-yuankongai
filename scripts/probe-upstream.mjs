@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs"
 import { createPublicKey } from "node:crypto"
 import { WEB_BASE as CE_WEB, MODEL_BASE as CE_MODEL, MODEL_ID as CE_MODEL_ID, USER_INFO_PATH as CE_INFO } from "../src/context.mjs"
 import { WEB_BASE as E2_WEB, API_BASE as E2_API, AGENT_BASE as E2_AGENT, MODEL_ID as E2_MODEL_ID } from "../src/e2sci/context.mjs"
+import { fetchEnvelopePublicKey, resetEnvelopeCache } from "../src/e2sci/chat-envelope.mjs"
 import { activeRsaKey } from "../src/password-login.mjs"
 import { resolveStorePath } from "../src/credential-pool.mjs"
 
@@ -163,6 +164,23 @@ async function checkE2SciAgentSessions() {
   }
 }
 
+async function checkE2SciEnvelopeKey() {
+  const { signal, clear } = withTimeout()
+  try {
+    resetEnvelopeCache()
+    const keyEntry = await fetchEnvelopePublicKey(E2_AGENT, { signal })
+    if (!keyEntry) {
+      return { status: "PASS", detail: "服务端未启用对话信封 (HTTP 404)" }
+    }
+    return {
+      status: "PASS",
+      detail: `RSA-OAEP-256 公钥正常导入 (key_id=${keyEntry.id}, bits=${keyEntry.key.algorithm.modulusLength})`,
+    }
+  } finally {
+    clear()
+  }
+}
+
 async function checkLocalAuthIfRequested() {
   if (!withAuth) return []
   const storePath = resolveStorePath()
@@ -217,6 +235,7 @@ const checks = await Promise.all([
   probeEndpoint("ChatExcel /api/v1/user/login & RSA", checkChatExcelLoginAndRsa),
   probeEndpoint("E2Sci getUserInfo", checkE2SciUserInfo),
   probeEndpoint("E2Sci /agent/sessions", checkE2SciAgentSessions),
+  probeEndpoint("E2Sci /agent/chat/envelope/public-key", checkE2SciEnvelopeKey),
 ])
 const authChecks = await checkLocalAuthIfRequested()
 const all = [...checks, ...authChecks]

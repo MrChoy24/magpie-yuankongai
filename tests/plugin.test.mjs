@@ -25,6 +25,11 @@ import {
   parseImageDataUrl,
   loaderHook as e2sciLoaderHook,
 } from "../src/e2sci/hooks.mjs"
+import {
+  canonicalTurnPayload,
+  resetEnvelopeCache,
+  toBase64Url,
+} from "../src/e2sci/chat-envelope.mjs"
 
 test("extractAccessToken 兼容 6 种输入格式", () => {
   const sample = "eyJhbGciOiJIUzI1NiJ9.abcdef1234567890"
@@ -239,9 +244,29 @@ test("E2Sci extractPromptAndImages 保留 system 与多轮上下文，单轮保�
   assert.equal(parsedImg.ext, "jpg")
 })
 
-test("E2Sci loader 流式事件转发与图片真实 MIME 上传", async () => {
+test("E2Sci loader 流式事件转发、对话信封 RSA-OAEP-256 加密与图片真实 MIME 上传", async () => {
+  resetEnvelopeCache()
+  const keyPair = await globalThis.crypto.subtle.generateKey(
+    {
+      name: "RSA-OAEP",
+      modulusLength: 3072,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["encrypt", "decrypt"],
+  )
+  const publicJwk = await globalThis.crypto.subtle.exportKey("jwk", keyPair.publicKey)
+  delete publicJwk.key_ops
+  delete publicJwk.ext
+
   let uploadedFileName = ""
   let uploadedMime = ""
+  let capturedEnvelope = ""
+  let capturedKeyId = ""
+  let capturedTurnForm = null
+  let turnAttempts = 0
+
   const sseBody = new ReadableStream({
     start(controller) {
       const enc = new TextEncoder()
@@ -253,6 +278,16 @@ test("E2Sci loader 流式事件转发与图片真实 MIME 上传", async () => {
   })
   const mockFetch = async (url, init) => {
     const u = String(url)
+    if (u.includes("/chat/envelope/public-key")) {
+      return new Response(
+        JSON.stringify({
+          code: 0,
+          msg: "ok",
+          data: { key_id: "test-key-2026-12", alg: "RSA-OAEP-256", public_key_jwk: publicJwk },
+        }),
+        { status: 200 },
+      )
+    }
     if (u.endsWith("/agent/sessions")) {
       return new Response(JSON.stringify({ code: 0, data: { session_id: "sess_1" } }), { status: 200 })
     }
@@ -263,6 +298,17 @@ test("E2Sci loader 流式事件转发与图片真实 MIME 上传", async () => {
       return new Response(JSON.stringify({ code: 0, data: { files: [{ file_id: "file_1" }] } }), { status: 200 })
     }
     if (u.includes("/turns")) {
+      turnAttempts += 1
+      const headers = new Headers(init.headers)
+      capturedEnvelope = headers.get("X-Chat-Envelope") || ""
+      capturedKeyId = headers.get("X-Chat-Envelope-Key-Id") || ""
+      capturedTurnForm = init.body
+      if (turnAttempts === 1) {
+        return new Response(
+          JSON.stringify({ code: 70032, msg: "timestamp expired", data: { error_code: "ChatTimestampExpired" } }),
+          { status: 400 },
+        )
+      }
       return new Response(JSON.stringify({ code: 0, data: { events_url: "/agent/v1/generations/g1/events" } }), { status: 200 })
     }
     return new Response(sseBody, { status: 200, headers: { "content-type": "text/event-stream" } })
@@ -278,11 +324,29 @@ test("E2Sci loader 流式事件转发与图片真实 MIME 上传", async () => {
       model: "deepseek-v4-flash-0731",
       stream: true,
       messages: [
-        { role: "user", content: [{ type: "text", text: "看图" }, { type: "image_url", image_url: { url: "data:image/webp;base64,UklGRg==" } }] },
+        { role: "user", content: [{ type: "text", text: "看图\n第二行" }, { type: "image_url", image_url: { url: "data:image/webp;base64,UklGRg==" } }] },
       ],
     }),
   })
   assert.equal(res.status, 200)
+  assert.equal(turnAttempts, 2, "遇到 ChatTimestampExpired 应自动重签并重试一次")
+  assert.equal(capturedKeyId, "test-key-2026-12")
+  assert.ok(capturedEnvelope.length > 100)
+
+  const decrypted = await globalThis.crypto.subtle.decrypt(
+    { name: "RSA-OAEP" },
+    keyPair.privateKey,
+    Buffer.from(capturedEnvelope, "base64url"),
+  )
+  const envelope = JSON.parse(new TextDecoder().decode(decrypted))
+  assert.equal(envelope.v, 1)
+  assert.equal(envelope.sid, "sess_1")
+  assert.equal(envelope.uid, 42)
+  assert.equal(envelope.rid, capturedTurnForm.get("idempotency_key"))
+  const { canonical } = canonicalTurnPayload("sess_1", capturedTurnForm)
+  const expectedHash = toBase64Url(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical)))
+  assert.equal(envelope.body_sha256, expectedHash)
+
   assert.equal(uploadedFileName, "image-0.webp")
   assert.equal(uploadedMime, "image/webp")
   const out = await res.text()
